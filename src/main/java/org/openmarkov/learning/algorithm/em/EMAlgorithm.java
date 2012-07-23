@@ -13,6 +13,7 @@ import org.openmarkov.core.action.PNEdit;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.exception.NotEnoughMemoryException;
+import org.openmarkov.core.exception.UnexpectedInferenceException;
 import org.openmarkov.core.inference.InferenceAlgorithm;
 import org.openmarkov.core.io.database.CaseDatabase;
 import org.openmarkov.core.model.network.EvidenceCase;
@@ -128,7 +129,7 @@ public class EMAlgorithm extends LearningAlgorithm
                             expectedCountsMap.put (potential, jointProbability);
                         }
                     }
-                    catch (IncompatibleEvidenceException e)
+                    catch (IncompatibleEvidenceException | UnexpectedInferenceException e)
                     {
                         e.printStackTrace();
                     }
