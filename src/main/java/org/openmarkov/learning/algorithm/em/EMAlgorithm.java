@@ -13,6 +13,7 @@ import org.openmarkov.core.action.PNEdit;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.exception.NotEnoughMemoryException;
+import org.openmarkov.core.exception.NotEvaluableNetworkException;
 import org.openmarkov.core.exception.UnexpectedInferenceException;
 import org.openmarkov.core.inference.InferenceAlgorithm;
 import org.openmarkov.core.io.database.CaseDatabase;
@@ -22,6 +23,7 @@ import org.openmarkov.core.model.network.Variable;
 import org.openmarkov.core.model.network.potential.Potential;
 import org.openmarkov.core.model.network.potential.TablePotential;
 import org.openmarkov.core.model.network.potential.operation.DiscretePotentialOperations;
+import org.openmarkov.inference.likelihoodWeighting.LikelihoodWeighting;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
 import org.openmarkov.learning.core.editionsgenerator.DummyEditionsGenerator;
 import org.openmarkov.learning.core.util.ModelNetUse;
@@ -82,9 +84,23 @@ public class EMAlgorithm extends LearningAlgorithm
         //Init sigma
         List<Potential> potentials = probNet.getPotentials ();
         HashMap<Potential, TablePotential> expectedCountsMap = new HashMap<Potential, TablePotential> ();
-
+        HashMap<Potential, TablePotential> expertKnowledge = new HashMap<Potential, TablePotential> ();
+        
+        for(Potential potential : potentials)
+        {
+            expertKnowledge.put (potential, new TablePotential(potential));
+        }
+        
         // TODO Init inference algorithm - Clique tree algorithm 
         InferenceAlgorithm inferenceAlgorithm = null;
+        try
+        {
+            inferenceAlgorithm = new LikelihoodWeighting  (probNet);
+        }
+        catch (NotEvaluableNetworkException e1)
+        {
+            e1.printStackTrace();
+        }
         
         double lastLogLikelihood = 0.0;
         double currentLogLikelihood = 0.0;
@@ -122,8 +138,7 @@ public class EMAlgorithm extends LearningAlgorithm
                         jointProbability = inferenceAlgorithm.getJointProbability (potential.getVariables ());
                         if(expectedCountsMap.containsKey (potential))
                         {
-                            TablePotential sum = DiscretePotentialOperations.sum (expectedCountsMap.get (potential), jointProbability);
-                            expectedCountsMap.put (potential, sum);
+                            sum (expectedCountsMap.get (potential), jointProbability);
                         }else
                         {
                             expectedCountsMap.put (potential, jointProbability);
@@ -141,16 +156,26 @@ public class EMAlgorithm extends LearningAlgorithm
             for(Potential potential : potentials)
             {
                 Variable childVariable = potential.getVariables ().get (0);
+                int childNumStates = childVariable.getNumStates ();
                 double[] theta = ((TablePotential)potential).values; 
-                TablePotential expectedCounts = expectedCountsMap.get (potential);
-                TablePotential expectedCountsParents = (TablePotential)DiscretePotentialOperations.marginalize (expectedCounts, childVariable);
+                double[] p_ijk = expertKnowledge.get (potential).values;
+                double[] expectedCounts = expectedCountsMap.get (potential).values;
+                double[] expectedCountsParents = new double[expectedCounts.length / childNumStates];
+                
+                // Marginalize child variable: M[x,u]-> M[u]
+                for(int i =0; i < expectedCounts.length; ++i)
+                {
+                    expectedCountsParents[i/childNumStates] += expectedCounts[i]; 
+                }
+
+                // Calculate new theta (as seen on madsen2003)
                 for(int i =0; i < theta.length; ++i)
                 {
-                    theta[i] = (expectedCounts.values[i] + alpha) / (expectedCountsParents.values[i/childVariable.getNumStates ()] + alpha * childVariable.getNumStates ()); 
+                    theta[i] = (expectedCounts[i] + alpha * p_ijk[i]) / (expectedCountsParents[i/childNumStates] + alpha); 
                 }
             }
             
-            // Calculate new logLikelihood
+            // Calculate new log likelihood
             lastLogLikelihood = currentLogLikelihood;
             currentLogLikelihood = 0.0;
             for(Potential potential : potentials)
@@ -169,6 +194,17 @@ public class EMAlgorithm extends LearningAlgorithm
 
         
         return probNet;
+    }
+
+    private void sum (TablePotential tablePotential, TablePotential jointProbability)
+    {
+        double[] tablePotentialValues = tablePotential.values; 
+        double[] jointProbabilityValues = jointProbability.values;
+        
+        for(int i=0; i < tablePotentialValues.length; ++i)
+        {
+            tablePotentialValues[i] += jointProbabilityValues[i];
+        }
     }
     
     

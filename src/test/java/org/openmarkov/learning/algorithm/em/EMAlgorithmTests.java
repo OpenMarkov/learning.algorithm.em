@@ -3,16 +3,23 @@
  */
 package org.openmarkov.learning.algorithm.em;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import junit.framework.Assert;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.exception.NotEnoughMemoryException;
+import org.openmarkov.core.exception.ProbNodeNotFoundException;
 import org.openmarkov.core.io.database.CaseDatabase;
 import org.openmarkov.core.model.network.NodeType;
 import org.openmarkov.core.model.network.ProbNet;
 import org.openmarkov.core.model.network.Variable;
+import org.openmarkov.core.model.network.potential.PotentialRole;
+import org.openmarkov.core.model.network.potential.TablePotential;
+import org.openmarkov.core.model.network.potential.UniformPotential;
 
 /**
  * @author Iñigo
@@ -30,7 +37,6 @@ public class EMAlgorithmTests
     public void setUp ()
         throws Exception
     {
-        int cases [][] ={{0,1, 0}, {1, 0, 0}, {1, 1, 1}};
         ProbNet probNet = new ProbNet();
 
         Variable C = new Variable("C", "C0", "C1", "C2"); 
@@ -43,9 +49,9 @@ public class EMAlgorithmTests
         probNet.addVariable (X2, NodeType.CHANCE);
         probNet.addVariable (X3, NodeType.CHANCE);
         
-        probNet.addLink (X1, C, true);
-        probNet.addLink (X2, C, true);
-        probNet.addLink (X3, C, true);
+        probNet.addLink (C, X1, true);
+        probNet.addLink (C, X2, true);
+        probNet.addLink (C, X3, true);
         
 
         // Build a dummy probNet to pass the variable list to the CaseDatabase constructor
@@ -54,17 +60,46 @@ public class EMAlgorithmTests
         probNetDB.addVariable (X2, NodeType.CHANCE);
         probNetDB.addVariable (X3, NodeType.CHANCE);
         
-        CaseDatabase caseDatabase = new CaseDatabase (probNet, cases);
+        TablePotential x1Potential = new TablePotential (new UniformPotential (PotentialRole.CONDITIONAL_PROBABILITY, X1, C));
+        TablePotential x2Potential = new TablePotential (new UniformPotential (PotentialRole.CONDITIONAL_PROBABILITY, X2, C));
+        TablePotential x3Potential = new TablePotential (new UniformPotential (PotentialRole.CONDITIONAL_PROBABILITY, X3, C));
+        TablePotential cPotential  = new TablePotential (new UniformPotential (PotentialRole.CONDITIONAL_PROBABILITY, C));
+        
+        probNet.addPotential (x1Potential);
+        probNet.addPotential (x2Potential);
+        probNet.addPotential (x3Potential);
+        probNet.addPotential (cPotential);
+        
+        
+        int cases [][] ={{0, 1, 0}, {1, 0, 0}, {1, 1, 1}};
+        List<Variable> variables = new ArrayList<> ();
+        variables.add (X1);
+        variables.add (X2);
+        variables.add (X3);
+        
+        CaseDatabase caseDatabase = new CaseDatabase (variables, cases);
         
         algorithm = new EMAlgorithm (probNet, caseDatabase, 0.5);
         
     }
 
     @Test
-    public void test () throws NotEnoughMemoryException, NormalizeNullVectorException
+    public void test () throws NotEnoughMemoryException, NormalizeNullVectorException, ProbNodeNotFoundException
     {
+        double delta = 0.1;
         ProbNet learnedNet = algorithm.parametricLearning ();
         Assert.assertNotNull (learnedNet);
-        Assert.assertEquals (0, learnedNet.getNumNodes ());
+        Assert.assertEquals (4, learnedNet.getNumNodes ());
+        TablePotential x1Potential = (TablePotential)learnedNet.getProbNode ("X1").getPotentials ().get (0);
+        TablePotential x2Potential = (TablePotential)learnedNet.getProbNode ("X2").getPotentials ().get (0);
+        TablePotential x3Potential = (TablePotential)learnedNet.getProbNode ("X3").getPotentials ().get (0);
+        TablePotential cPotential  = (TablePotential)learnedNet.getProbNode ("C").getPotentials ().get (0);
+        
+        Assert.assertEquals(0.33 , x1Potential.values[0], delta);
+        Assert.assertEquals(0.66 , x1Potential.values[1], delta);
+        Assert.assertEquals(0.33 , x2Potential.values[0], delta);
+        Assert.assertEquals(0.66 , x2Potential.values[1], delta);
+        Assert.assertEquals(0.66 , x3Potential.values[0], delta);
+        Assert.assertEquals(0.33 , x3Potential.values[1], delta);
     }
 }
