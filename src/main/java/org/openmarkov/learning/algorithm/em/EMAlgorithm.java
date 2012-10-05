@@ -6,6 +6,7 @@
 
 package org.openmarkov.learning.algorithm.em;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
@@ -21,7 +22,10 @@ import org.openmarkov.core.model.network.EvidenceCase;
 import org.openmarkov.core.model.network.ProbNet;
 import org.openmarkov.core.model.network.Variable;
 import org.openmarkov.core.model.network.potential.Potential;
+import org.openmarkov.core.model.network.potential.PotentialRole;
 import org.openmarkov.core.model.network.potential.TablePotential;
+import org.openmarkov.core.model.network.potential.UniformPotential;
+import org.openmarkov.core.model.network.potential.canonical.ICIPotential;
 import org.openmarkov.core.model.network.potential.operation.DiscretePotentialOperations;
 import org.openmarkov.inference.likelihoodWeighting.LikelihoodWeighting;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
@@ -37,7 +41,7 @@ import org.openmarkov.learning.core.util.ModelNetUse;
 public class EMAlgorithm extends LearningAlgorithm
 {
 
-    private static final double EPSILON = 0.01;
+    private static final double EPSILON = 0.00001;
 
     public EMAlgorithm (ProbNet probNet,
                         CaseDatabase caseDatabase,
@@ -82,8 +86,24 @@ public class EMAlgorithm extends LearningAlgorithm
         List<Variable> variables = caseDatabase.getVariables ();
 
         //Init sigma
-        List<Potential> potentials = probNet.getPotentials ();
-        HashMap<Potential, TablePotential> expectedCountsMap = new HashMap<Potential, TablePotential> ();
+        List<TablePotential> potentials = new ArrayList<> ();
+        for(Potential potential : probNet.getPotentials ())
+        {
+            if(potential.getPotentialRole () == PotentialRole.CONDITIONAL_PROBABILITY)
+            {
+                if(potential instanceof UniformPotential)
+                {
+                    potentials.add (new TablePotential (potential));
+                }else if (potential instanceof ICIPotential)
+                {
+                    potentials.addAll (((ICIPotential)potential).getNoisyPotentials ());
+                }else if (potential instanceof TablePotential)
+                {
+                    potentials.add ((TablePotential)potential);
+                }
+            }
+        }
+        
         HashMap<Potential, TablePotential> expertKnowledge = new HashMap<Potential, TablePotential> ();
         
         for(Potential potential : potentials)
@@ -102,12 +122,14 @@ public class EMAlgorithm extends LearningAlgorithm
             e1.printStackTrace();
         }
         
-        double lastLogLikelihood = 0.0;
-        double currentLogLikelihood = 0.0;
+        double lastLogLikelihood = Double.NEGATIVE_INFINITY;
+        double currentLogLikelihood = Double.NEGATIVE_INFINITY;
         
         int iterations = 0;
         do
         {
+            HashMap<Potential, TablePotential> expectedCountsMap = new HashMap<Potential, TablePotential> ();
+            
             //E-step
             //For each case in the database
             for(int i=0; i < cases.length; ++i)
@@ -190,7 +212,7 @@ public class EMAlgorithm extends LearningAlgorithm
             }
             ++iterations;
 
-        }while(iterations  < 100 && (lastLogLikelihood - currentLogLikelihood) > EPSILON);
+        }while(iterations  < 100 && (currentLogLikelihood - lastLogLikelihood) > EPSILON);
 
         
         return probNet;
