@@ -9,6 +9,7 @@ package org.openmarkov.learning.algorithm.em;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.openmarkov.core.action.PNEdit;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
@@ -26,9 +27,9 @@ import org.openmarkov.core.model.network.potential.PotentialRole;
 import org.openmarkov.core.model.network.potential.TablePotential;
 import org.openmarkov.core.model.network.potential.UniformPotential;
 import org.openmarkov.core.model.network.potential.canonical.ICIPotential;
-import org.openmarkov.core.model.network.potential.operation.DiscretePotentialOperations;
 import org.openmarkov.inference.likelihoodWeighting.LikelihoodWeighting;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
+import org.openmarkov.learning.core.algorithm.annotation.LearningAlgorithmType;
 import org.openmarkov.learning.core.editionsgenerator.DummyEditionsGenerator;
 import org.openmarkov.learning.core.util.ModelNetUse;
 
@@ -38,6 +39,7 @@ import org.openmarkov.learning.core.util.ModelNetUse;
  * @author Iñigo
  *
  */
+@LearningAlgorithmType (name = "Expectation Maximization")
 public class EMAlgorithm extends LearningAlgorithm
 {
 
@@ -87,6 +89,7 @@ public class EMAlgorithm extends LearningAlgorithm
 
         //Init sigma
         List<TablePotential> potentials = new ArrayList<> ();
+        Map<ICIPotential, List<TablePotential>> iciSubpotentials = new HashMap<>();
         for(Potential potential : probNet.getPotentials ())
         {
             if(potential.getPotentialRole () == PotentialRole.CONDITIONAL_PROBABILITY)
@@ -96,7 +99,9 @@ public class EMAlgorithm extends LearningAlgorithm
                     potentials.add (new TablePotential (potential));
                 }else if (potential instanceof ICIPotential)
                 {
-                    potentials.addAll (((ICIPotential)potential).getNoisyPotentials ());
+                    List<TablePotential> noisyPotentials = ((ICIPotential)potential).getNoisyPotentials ();
+                    iciSubpotentials.put ((ICIPotential)potential, noisyPotentials);
+                    potentials.addAll (noisyPotentials);
                 }else if (potential instanceof TablePotential)
                 {
                     potentials.add ((TablePotential)potential);
@@ -214,6 +219,10 @@ public class EMAlgorithm extends LearningAlgorithm
 
         }while(iterations  < 100 && (currentLogLikelihood - lastLogLikelihood) > EPSILON);
 
+        for(ICIPotential iciPotential : iciSubpotentials.keySet ())
+        {
+            iciPotential.setNoisyPotentials (iciSubpotentials.get (iciPotential));
+        }
         
         return probNet;
     }
