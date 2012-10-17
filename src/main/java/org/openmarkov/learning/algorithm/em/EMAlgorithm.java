@@ -13,6 +13,7 @@ import java.util.Map;
 
 import org.openmarkov.core.action.PNEdit;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
+import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.exception.NotEnoughMemoryException;
 import org.openmarkov.core.exception.NotEvaluableNetworkException;
@@ -20,6 +21,7 @@ import org.openmarkov.core.exception.UnexpectedInferenceException;
 import org.openmarkov.core.inference.InferenceAlgorithm;
 import org.openmarkov.core.io.database.CaseDatabase;
 import org.openmarkov.core.model.network.EvidenceCase;
+import org.openmarkov.core.model.network.NodeType;
 import org.openmarkov.core.model.network.ProbNet;
 import org.openmarkov.core.model.network.Variable;
 import org.openmarkov.core.model.network.potential.Potential;
@@ -47,7 +49,7 @@ public class EMAlgorithm extends LearningAlgorithm
 
     public EMAlgorithm (ProbNet probNet,
                         CaseDatabase caseDatabase,
-                        double alpha)
+                        Double alpha)
     {
         super (probNet, caseDatabase, new DummyEditionsGenerator(), alpha);
         // TODO do something with alpha parameter, e.g. initialize non-latent variables
@@ -90,7 +92,8 @@ public class EMAlgorithm extends LearningAlgorithm
         //Init sigma
         List<TablePotential> potentials = new ArrayList<> ();
         Map<ICIPotential, List<TablePotential>> iciSubpotentials = new HashMap<>();
-        for(Potential potential : probNet.getPotentials ())
+        ProbNet expandedNet = probNet.copy ();
+        for(Potential potential : expandedNet.getPotentials ())
         {
             if(potential.getPotentialRole () == PotentialRole.CONDITIONAL_PROBABILITY)
             {
@@ -99,9 +102,40 @@ public class EMAlgorithm extends LearningAlgorithm
                     potentials.add (new TablePotential (potential));
                 }else if (potential instanceof ICIPotential)
                 {
-                    List<TablePotential> noisyPotentials = ((ICIPotential)potential).getNoisyPotentials ();
-                    iciSubpotentials.put ((ICIPotential)potential, noisyPotentials);
+                    ICIPotential iciPotential = (ICIPotential)potential;
+                    List<TablePotential> noisyPotentials = iciPotential.getNoisyPotentials ();
+                    iciSubpotentials.put (iciPotential, noisyPotentials);
                     potentials.addAll (noisyPotentials);
+                    
+                    Variable conditioningVariable = potential.getVariable (0);
+                    try
+                    {
+                        for (TablePotential noisyPotential : noisyPotentials)
+                        {
+                            Variable zVariable = noisyPotential.getVariable (0);
+                            Variable parentVariable = noisyPotential.getVariable (1);
+                            expandedNet.addProbNode (zVariable, NodeType.CHANCE);
+                            expandedNet.removeLink (parentVariable, conditioningVariable, true);
+                            expandedNet.addLink (parentVariable, zVariable, true);
+                            expandedNet.addLink (zVariable, conditioningVariable, true);
+                            expandedNet.getProbNode (zVariable).setPotential (noisyPotential);
+                        }                            
+
+                        TablePotential leakyPotential = iciPotential.getLeakyPotential ();
+                        if (leakyPotential != null)
+                        {
+                            Variable leakyVariable = leakyPotential.getVariable (0);
+                            expandedNet.addProbNode (leakyVariable, NodeType.CHANCE);
+                            expandedNet.getProbNode (leakyVariable).setPotential (leakyPotential);
+                            expandedNet.addLink (leakyVariable, conditioningVariable, true);
+                        }
+                        expandedNet.getProbNode (conditioningVariable).setPotential (iciPotential.getFFunctionPotential ());
+                    }
+                    catch (NodeNotFoundException e)
+                    {
+                        e.printStackTrace();
+                    }
+                    
                 }else if (potential instanceof TablePotential)
                 {
                     potentials.add ((TablePotential)potential);
@@ -120,7 +154,7 @@ public class EMAlgorithm extends LearningAlgorithm
         InferenceAlgorithm inferenceAlgorithm = null;
         try
         {
-            inferenceAlgorithm = new LikelihoodWeighting  (probNet);
+            inferenceAlgorithm = new LikelihoodWeighting  (expandedNet);
         }
         catch (NotEvaluableNetworkException e1)
         {
@@ -147,7 +181,7 @@ public class EMAlgorithm extends LearningAlgorithm
                     Variable variable = variables.get (j);
                     try
                     {
-                        caseEvidence.addFinding (probNet, variable.getName (), variable.getStateName (cases[i][j]));
+                        caseEvidence.addFinding (expandedNet, variable.getName (), variable.getStateName (cases[i][j]));
                     }
                     catch (Exception e)
                     {

@@ -79,7 +79,7 @@ public class EMAlgorithmTests
         
         CaseDatabase caseDatabase = new CaseDatabase (variables, cases);
         
-        algorithm = new EMAlgorithm (probNet, caseDatabase, 0);
+        algorithm = new EMAlgorithm (probNet, caseDatabase, 0.0);
         
     }
 
