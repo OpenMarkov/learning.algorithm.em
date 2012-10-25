@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.openmarkov.core.action.PNEdit;
+import org.openmarkov.core.exception.ConstraintViolationException;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
 import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
@@ -29,7 +30,8 @@ import org.openmarkov.core.model.network.potential.PotentialRole;
 import org.openmarkov.core.model.network.potential.TablePotential;
 import org.openmarkov.core.model.network.potential.UniformPotential;
 import org.openmarkov.core.model.network.potential.canonical.ICIPotential;
-import org.openmarkov.inference.likelihoodWeighting.LikelihoodWeighting;
+import org.openmarkov.inference.huginPropagation.HuginPropagation;
+import org.openmarkov.inference.huginPropagation.ClusterPropagation.StorageLevel;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
 import org.openmarkov.learning.core.algorithm.annotation.LearningAlgorithmType;
 import org.openmarkov.learning.core.editionsgenerator.DummyEditionsGenerator;
@@ -150,13 +152,13 @@ public class EMAlgorithm extends LearningAlgorithm
             expertKnowledge.put (potential, new TablePotential(potential));
         }
         
-        // TODO Init inference algorithm - Clique tree algorithm 
-        InferenceAlgorithm inferenceAlgorithm = null;
+        HuginPropagation inferenceAlgorithm = null;
         try
         {
-            inferenceAlgorithm = new LikelihoodWeighting  (expandedNet);
+            inferenceAlgorithm = new HuginPropagation  (expandedNet);
+            inferenceAlgorithm.setStorageLevel (StorageLevel.FULL);
         }
-        catch (NotEvaluableNetworkException e1)
+        catch (NotEvaluableNetworkException | ConstraintViolationException e1)
         {
             e1.printStackTrace();
         }
@@ -194,31 +196,23 @@ public class EMAlgorithm extends LearningAlgorithm
                 for(Potential potential: potentials)
                 {
                     TablePotential jointProbability = null;
-                    try
+                    jointProbability = inferenceAlgorithm.getJointProbability (potential.getVariables ());
+                    if(expectedCountsMap.containsKey (potential))
                     {
-                        jointProbability = inferenceAlgorithm.getJointProbability (potential.getVariables ());
-                        if(expectedCountsMap.containsKey (potential))
-                        {
-                            sum (expectedCountsMap.get (potential), jointProbability);
-                        }else
-                        {
-                            expectedCountsMap.put (potential, jointProbability);
-                        }
-                    }
-                    catch (IncompatibleEvidenceException | UnexpectedInferenceException e)
+                        sum (expectedCountsMap.get (potential), jointProbability);
+                    }else
                     {
-                        e.printStackTrace();
+                        expectedCountsMap.put (potential, jointProbability);
                     }
-                    
                 }
             }
             
             //M-step
-            for(Potential potential : potentials)
+            for(TablePotential potential : potentials)
             {
                 Variable childVariable = potential.getVariables ().get (0);
                 int childNumStates = childVariable.getNumStates ();
-                double[] theta = ((TablePotential)potential).values; 
+                double[] theta = potential.values; 
                 double[] p_ijk = expertKnowledge.get (potential).values;
                 double[] expectedCounts = expectedCountsMap.get (potential).values;
                 double[] expectedCountsParents = new double[expectedCounts.length / childNumStates];
@@ -271,6 +265,8 @@ public class EMAlgorithm extends LearningAlgorithm
             tablePotentialValues[i] += jointProbabilityValues[i];
         }
     }
+
+    
     
     
 }
