@@ -175,40 +175,30 @@ public class EMAlgorithm extends LearningAlgorithm
         {
             HashMap<Potential, TablePotential> expectedCountsMap = new HashMap<Potential, TablePotential> ();
             
-            List<Future<Map<Variable, TablePotential>>> jProbFutureList = new ArrayList<Future<Map<Variable, TablePotential>>>();
-            int nrOfProcessors = Runtime.getRuntime().availableProcessors();
-            ExecutorService eservice = Executors.newFixedThreadPool(4);
-            CompletionService < Map<Variable, TablePotential> > cservice = new ExecutorCompletionService < Map<Variable, TablePotential> > (eservice);
-            
             //E-step
             //For each case in the database
             for(int i=0; i < cases.length; ++i)
             {
-                jProbFutureList.add (cservice.submit(new JointProbabilityCalculator (variables, cases[i], inferenceAlgorithm, expandedNet)));                
-            }
-            
-            // Sum joint probabilities to get expected counts
-            for(int i=0; i < cases.length; ++i)
-            {
-                Map<Variable, TablePotential> jointProbabilities;
+                Map<Variable, TablePotential> jointProbabilities = null;
                 try
                 {
-                    jointProbabilities = cservice.take ().get ();
-                    for(Potential potential: potentials)
-                    {
-                        TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
-                        if(expectedCountsMap.containsKey (potential))
-                        {
-                            sum (expectedCountsMap.get (potential), jointProbability);
-                        }else
-                        {
-                            expectedCountsMap.put (potential, jointProbability);
-                        }
-                    }
+                    jointProbabilities = new JointProbabilityCalculator (variables, cases[i], inferenceAlgorithm, expandedNet).call ();
                 }
-                catch (InterruptedException | ExecutionException e)
+                catch (Exception e)
                 {
+                    // TODO Auto-generated catch block
                     e.printStackTrace();
+                }  
+                for(Potential potential: potentials)
+                {
+                    TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
+                    if(expectedCountsMap.containsKey (potential))
+                    {
+                        sum (expectedCountsMap.get (potential), jointProbability);
+                    }else
+                    {
+                        expectedCountsMap.put (potential, jointProbability);
+                    }
                 }
             }
             
@@ -335,7 +325,8 @@ public class EMAlgorithm extends LearningAlgorithm
                 e.printStackTrace();
             }  
             
-            return jointProbabilities;        }
+            return jointProbabilities; 
+            }
         
     }
     
