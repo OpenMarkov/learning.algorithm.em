@@ -177,6 +177,7 @@ public class EMAlgorithm extends LearningAlgorithm
             
             //E-step
             //For each case in the database
+            int notNull = 0;
             for(int i=0; i < cases.length; ++i)
             {
                 Map<Variable, TablePotential> jointProbabilities = null;
@@ -188,17 +189,22 @@ public class EMAlgorithm extends LearningAlgorithm
                 {
                     // TODO Auto-generated catch block
                     e.printStackTrace();
-                }  
-                for(Potential potential: potentials)
+                }
+                if(jointProbabilities != null)
                 {
-                    TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
-                    if(expectedCountsMap.containsKey (potential))
+                    notNull++;
+                    for(Potential potential: potentials)
                     {
-                        sum (expectedCountsMap.get (potential), jointProbability);
-                    }else
-                    {
-                        expectedCountsMap.put (potential, jointProbability);
+                        TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
+                        if(expectedCountsMap.containsKey (potential))
+                        {
+                            sum (expectedCountsMap.get (potential), jointProbability);
+                        }else
+                        {
+                            expectedCountsMap.put (potential, jointProbability);
+                        }
                     }
+                    
                 }
             }
             
@@ -235,7 +241,10 @@ public class EMAlgorithm extends LearningAlgorithm
                 double[] theta = ((TablePotential)potential).values; 
                 for(int i =0; i < theta.length; ++i)
                 {
-                    currentLogLikelihood += expectedCounts.values[i] * Math.log (theta[i]);
+                    if(expectedCounts.values[i] > 0)
+                    {
+                        currentLogLikelihood += expectedCounts.values[i] * Math.log (theta[i]);
+                    }
                 }
                 
             }
