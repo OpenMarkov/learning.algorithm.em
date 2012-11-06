@@ -97,6 +97,134 @@ public class EMAlgorithm extends LearningAlgorithm
         //Init sigma
         List<TablePotential> potentials = new ArrayList<> ();
         Map<ICIPotential, List<TablePotential>> iciSubpotentials = new HashMap<>();
+        ProbNet expandedNet = adaptNetwork (probNet, potentials, iciSubpotentials);
+        
+        HashMap<Potential, TablePotential> expertKnowledge = new HashMap<Potential, TablePotential> ();
+        
+        for(Potential potential : potentials)
+        {
+            expertKnowledge.put (potential, new TablePotential(potential));
+        }
+        
+        LikelihoodWeighting inferenceAlgorithm = null;
+        try
+        {
+            inferenceAlgorithm = new LikelihoodWeighting  (expandedNet);
+        }
+        catch (NotEvaluableNetworkException e1)
+        {
+            e1.printStackTrace();
+        }
+        
+        double lastLogLikelihood = Double.NEGATIVE_INFINITY;
+        double currentLogLikelihood = Double.NEGATIVE_INFINITY;
+        
+        int iterations = 0;
+        do
+        {
+            HashMap<Potential, TablePotential> expectedCountsMap = new HashMap<Potential, TablePotential> ();
+            
+            //E-step
+            //For each case in the database
+            int notNull = 0;
+            List<Double> accruedWeights = new ArrayList<> (cases.length);
+            for(int i=0; i < cases.length; ++i)
+            {
+                Map<Variable, TablePotential> jointProbabilities = null;
+                try
+                {
+                    jointProbabilities = new JointProbabilityCalculator (variables, cases[i], inferenceAlgorithm, expandedNet).call ();
+                }
+                catch (Exception e)
+                {
+                    e.printStackTrace();
+                }
+                if(jointProbabilities != null)
+                {
+                    notNull++;
+                    System.out.println(notNull + " from " + i);
+                    for(Potential potential: potentials)
+                    {
+                        TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
+                        if(expectedCountsMap.containsKey (potential))
+                        {
+                            sum (expectedCountsMap.get (potential), jointProbability);
+                        }else
+                        {
+                            expectedCountsMap.put (potential, jointProbability);
+                        }
+                    }
+                }
+                accruedWeights.add (inferenceAlgorithm.getAccruedWeight ());
+            }
+            System.out.println(accruedWeights.toString ());
+            //M-step
+            for(TablePotential potential : potentials)
+            {
+                Variable childVariable = potential.getVariables ().get (0);
+                int childNumStates = childVariable.getNumStates ();
+                double[] theta = potential.values; 
+                double[] p_ijk = expertKnowledge.get (potential).values;
+                double[] expectedCounts = expectedCountsMap.get (potential).values;
+                double[] expectedCountsParents = new double[expectedCounts.length / childNumStates];
+                
+                // Marginalize child variable: M[x,u]-> M[u]
+                for(int i =0; i < expectedCounts.length; ++i)
+                {
+                    expectedCountsParents[i/childNumStates] += expectedCounts[i]; 
+                }
+
+                // Calculate new theta (as seen on madsen2003)
+                for(int i =0; i < theta.length; ++i)
+                {
+                    theta[i] = (expectedCounts[i] + alpha * p_ijk[i]) / (expectedCountsParents[i/childNumStates] + alpha); 
+                }
+            }
+            
+            // Calculate new log likelihood
+            lastLogLikelihood = currentLogLikelihood;
+            currentLogLikelihood = 0.0;
+            for(Potential potential : potentials)
+            {
+                TablePotential expectedCounts = expectedCountsMap.get (potential);
+                double[] theta = ((TablePotential)potential).values; 
+                for(int i =0; i < theta.length; ++i)
+                {
+                    if(expectedCounts.values[i] > 0)
+                    {
+                        currentLogLikelihood += expectedCounts.values[i] * Math.log (theta[i]);
+                    }
+                }
+                
+            }
+            ++iterations;
+
+        }while(false);//iterations  < 100 && (currentLogLikelihood - lastLogLikelihood) > EPSILON);
+
+        for(ICIPotential iciPotential : iciSubpotentials.keySet ())
+        {
+            iciPotential.setNoisyPotentials (iciSubpotentials.get (iciPotential));
+        }
+        
+        return probNet;
+    }
+
+    private void sum (TablePotential tablePotential, TablePotential jointProbability)
+    {
+        double[] tablePotentialValues = tablePotential.values; 
+        double[] jointProbabilityValues = jointProbability.values;
+        
+        for(int i=0; i < tablePotentialValues.length; ++i)
+        {
+            tablePotentialValues[i] += jointProbabilityValues[i];
+        }
+    }
+    
+    private ProbNet adaptNetwork (ProbNet probNet,
+                                  List<TablePotential> potentials,
+                                  Map<ICIPotential, List<TablePotential>> iciSubpotentials)
+        throws NotEnoughMemoryException
+    {
         ProbNet expandedNet = probNet.copy ();
         for(Potential potential : expandedNet.getPotentials ())
         {
@@ -149,126 +277,7 @@ public class EMAlgorithm extends LearningAlgorithm
                 }
             }
         }
-        
-        HashMap<Potential, TablePotential> expertKnowledge = new HashMap<Potential, TablePotential> ();
-        
-        for(Potential potential : potentials)
-        {
-            expertKnowledge.put (potential, new TablePotential(potential));
-        }
-        
-        LikelihoodWeighting inferenceAlgorithm = null;
-        try
-        {
-            inferenceAlgorithm = new LikelihoodWeighting  (expandedNet);
-        }
-        catch (NotEvaluableNetworkException e1)
-        {
-            e1.printStackTrace();
-        }
-        
-        double lastLogLikelihood = Double.NEGATIVE_INFINITY;
-        double currentLogLikelihood = Double.NEGATIVE_INFINITY;
-        
-        int iterations = 0;
-        do
-        {
-            HashMap<Potential, TablePotential> expectedCountsMap = new HashMap<Potential, TablePotential> ();
-            
-            //E-step
-            //For each case in the database
-            int notNull = 0;
-            for(int i=0; i < cases.length; ++i)
-            {
-                Map<Variable, TablePotential> jointProbabilities = null;
-                try
-                {
-                    jointProbabilities = new JointProbabilityCalculator (variables, cases[i], inferenceAlgorithm, expandedNet).call ();
-                }
-                catch (Exception e)
-                {
-                    // TODO Auto-generated catch block
-                    e.printStackTrace();
-                }
-                if(jointProbabilities != null)
-                {
-                    notNull++;
-                    for(Potential potential: potentials)
-                    {
-                        TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
-                        if(expectedCountsMap.containsKey (potential))
-                        {
-                            sum (expectedCountsMap.get (potential), jointProbability);
-                        }else
-                        {
-                            expectedCountsMap.put (potential, jointProbability);
-                        }
-                    }
-                    
-                }
-            }
-            
-            
-            //M-step
-            for(TablePotential potential : potentials)
-            {
-                Variable childVariable = potential.getVariables ().get (0);
-                int childNumStates = childVariable.getNumStates ();
-                double[] theta = potential.values; 
-                double[] p_ijk = expertKnowledge.get (potential).values;
-                double[] expectedCounts = expectedCountsMap.get (potential).values;
-                double[] expectedCountsParents = new double[expectedCounts.length / childNumStates];
-                
-                // Marginalize child variable: M[x,u]-> M[u]
-                for(int i =0; i < expectedCounts.length; ++i)
-                {
-                    expectedCountsParents[i/childNumStates] += expectedCounts[i]; 
-                }
-
-                // Calculate new theta (as seen on madsen2003)
-                for(int i =0; i < theta.length; ++i)
-                {
-                    theta[i] = (expectedCounts[i] + alpha * p_ijk[i]) / (expectedCountsParents[i/childNumStates] + alpha); 
-                }
-            }
-            
-            // Calculate new log likelihood
-            lastLogLikelihood = currentLogLikelihood;
-            currentLogLikelihood = 0.0;
-            for(Potential potential : potentials)
-            {
-                TablePotential expectedCounts = expectedCountsMap.get (potential);
-                double[] theta = ((TablePotential)potential).values; 
-                for(int i =0; i < theta.length; ++i)
-                {
-                    if(expectedCounts.values[i] > 0)
-                    {
-                        currentLogLikelihood += expectedCounts.values[i] * Math.log (theta[i]);
-                    }
-                }
-                
-            }
-            ++iterations;
-
-        }while(iterations  < 100 && (currentLogLikelihood - lastLogLikelihood) > EPSILON);
-
-        for(ICIPotential iciPotential : iciSubpotentials.keySet ())
-        {
-            iciPotential.setNoisyPotentials (iciSubpotentials.get (iciPotential));
-        }
-        
-        return probNet;
-    }
-
-    private void sum (TablePotential tablePotential, TablePotential jointProbability)
-    {
-        double[] tablePotentialValues = tablePotential.values; 
-        double[] jointProbabilityValues = jointProbability.values;
-        
-        for(int i=0; i < tablePotentialValues.length; ++i)
-        {
-            tablePotentialValues[i] += jointProbabilityValues[i];
-        }
+        return expandedNet;
     }
   
     
@@ -338,6 +347,8 @@ public class EMAlgorithm extends LearningAlgorithm
             }
         
     }
+    
+    
     
     
 }
