@@ -19,6 +19,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import org.openmarkov.core.action.PNEdit;
+import org.openmarkov.core.exception.ConstraintViolationException;
 import org.openmarkov.core.exception.IncompatibleEvidenceException;
 import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
@@ -34,6 +35,8 @@ import org.openmarkov.core.model.network.potential.PotentialRole;
 import org.openmarkov.core.model.network.potential.TablePotential;
 import org.openmarkov.core.model.network.potential.UniformPotential;
 import org.openmarkov.core.model.network.potential.canonical.ICIPotential;
+import org.openmarkov.inference.huginPropagation.ClusterPropagation.StorageLevel;
+import org.openmarkov.inference.huginPropagation.HuginPropagation;
 import org.openmarkov.inference.likelihoodWeighting.LikelihoodWeighting;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
 import org.openmarkov.learning.core.algorithm.annotation.LearningAlgorithmType;
@@ -106,14 +109,20 @@ public class EMAlgorithm extends LearningAlgorithm
             expertKnowledge.put (potential, new TablePotential(potential));
         }
         
-        LikelihoodWeighting inferenceAlgorithm = null;
+        HuginPropagation inferenceAlgorithm = null;
         try
         {
-            inferenceAlgorithm = new LikelihoodWeighting  (expandedNet);
+            inferenceAlgorithm = new HuginPropagation  (expandedNet);
+            inferenceAlgorithm.setStorageLevel (StorageLevel.FULL);
         }
         catch (NotEvaluableNetworkException e1)
         {
             e1.printStackTrace();
+        }
+        catch (ConstraintViolationException e)
+        {
+            // TODO Auto-generated catch block
+            e.printStackTrace();
         }
         
         double lastLogLikelihood = Double.NEGATIVE_INFINITY;
@@ -127,7 +136,7 @@ public class EMAlgorithm extends LearningAlgorithm
             //E-step
             //For each case in the database
             int notNull = 0;
-            List<Double> accruedWeights = new ArrayList<> (cases.length);
+           // List<Double> accruedWeights = new ArrayList<> (cases.length);
             for(int i=0; i < cases.length; ++i)
             {
                 Map<Variable, TablePotential> jointProbabilities = null;
@@ -155,9 +164,9 @@ public class EMAlgorithm extends LearningAlgorithm
                         }
                     }
                 }
-                accruedWeights.add (inferenceAlgorithm.getAccruedWeight ());
+               // accruedWeights.add (inferenceAlgorithm.getAccruedWeight ());
             }
-            System.out.println(accruedWeights.toString ());
+           // System.out.println(accruedWeights.toString ());
             //M-step
             for(TablePotential potential : potentials)
             {
@@ -285,7 +294,7 @@ public class EMAlgorithm extends LearningAlgorithm
     {
         private List<Variable> variables;
         private int[] dataCase;
-        private LikelihoodWeighting inferenceAlgorithm;
+        private HuginPropagation inferenceAlgorithm;
         private ProbNet expandedNet;
         
         /**
@@ -297,7 +306,7 @@ public class EMAlgorithm extends LearningAlgorithm
          */
         public JointProbabilityCalculator (List<Variable> variables,
                                            int[] dataCase,
-                                           LikelihoodWeighting inferenceAlgorithm,
+                                           HuginPropagation inferenceAlgorithm,
                                            ProbNet expandedNet)
         {
             this.variables = variables;
@@ -306,45 +315,40 @@ public class EMAlgorithm extends LearningAlgorithm
             this.expandedNet = expandedNet;
         }
 
-
-
         @Override
         public Map<Variable, TablePotential> call ()
             throws Exception
         {
-            Map<Variable, TablePotential> jointProbabilities = null;        
-            
+            Map<Variable, TablePotential> jointProbabilities = new HashMap<> ();
             EvidenceCase caseEvidence = new EvidenceCase ();
-            for(int j=0; j<dataCase.length; ++j)
+            for (int j = 0; j < dataCase.length; ++j)
             {
                 Variable variable = variables.get (j);
                 try
                 {
                     String stateName = variable.getStateName (dataCase[j]);
-                    if(!stateName.equals ("?"))
+                    if (!stateName.equals ("?"))
                     {
                         caseEvidence.addFinding (expandedNet, variable.getName (), stateName);
                     }
                 }
                 catch (Exception e)
                 {
-                    e.printStackTrace();
+                    e.printStackTrace ();
                 }
             }
-            
             inferenceAlgorithm.setPostResolutionEvidence (caseEvidence);
-            
-            try
+            for (Potential potential : expandedNet.getPotentials ())
             {
-                jointProbabilities = inferenceAlgorithm.getFamilyJointProbabilities ();
+                if (potential.getPotentialRole () == PotentialRole.CONDITIONAL_PROBABILITY)
+                {
+                    Variable conditioningVariable = potential.getVariable (0);
+                    jointProbabilities.put (conditioningVariable,
+                                            inferenceAlgorithm.getJointProbability (potential.getVariables ()));
+                }
             }
-            catch (IncompatibleEvidenceException e)
-            {
-                e.printStackTrace();
-            }  
-            
-            return jointProbabilities; 
-            }
+            return jointProbabilities;
+        }
         
     }
     
