@@ -13,12 +13,14 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 
 import org.openmarkov.core.action.PNEdit;
-import org.openmarkov.core.exception.IncompatibleEvidenceException;
+import org.openmarkov.core.exception.ConstraintViolationException;
+import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.exception.NotEnoughMemoryException;
 import org.openmarkov.core.exception.NotEvaluableNetworkException;
 import org.openmarkov.core.io.database.CaseDatabase;
 import org.openmarkov.core.model.network.EvidenceCase;
+import org.openmarkov.core.model.network.NodeType;
 import org.openmarkov.core.model.network.ProbNet;
 import org.openmarkov.core.model.network.Variable;
 import org.openmarkov.core.model.network.potential.Potential;
@@ -26,10 +28,12 @@ import org.openmarkov.core.model.network.potential.PotentialRole;
 import org.openmarkov.core.model.network.potential.TablePotential;
 import org.openmarkov.core.model.network.potential.UniformPotential;
 import org.openmarkov.core.model.network.potential.canonical.ICIPotential;
-import org.openmarkov.inference.likelihoodWeighting.LikelihoodWeighting;
+import org.openmarkov.inference.huginPropagation.ClusterPropagation.StorageLevel;
+import org.openmarkov.inference.huginPropagation.HuginPropagation;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
 import org.openmarkov.learning.core.algorithm.annotation.LearningAlgorithmType;
 import org.openmarkov.learning.core.editionsgenerator.DummyEditionsGenerator;
+import org.openmarkov.learning.core.editionsgenerator.LearningEditMotivation;
 import org.openmarkov.learning.core.util.ModelNetUse;
 
 /**
@@ -68,10 +72,10 @@ public class EMAlgorithm extends LearningAlgorithm
     }
 
     @Override
-    public double getScore (ProbNet probNet, int[][] cases, PNEdit edit)
+    public LearningEditMotivation getMotivation (ProbNet probNet, int[][] cases, PNEdit edit)
     {
         // This does not make sense for the time being, as structural learning is not implemented 
-        return 0;
+        return null;
     }
 
 
@@ -98,14 +102,20 @@ public class EMAlgorithm extends LearningAlgorithm
             expertKnowledge.put (potential, new TablePotential(potential));
         }
         
-        LikelihoodWeighting inferenceAlgorithm = null;
+        HuginPropagation inferenceAlgorithm = null;
         try
         {
-            inferenceAlgorithm = new LikelihoodWeighting  (expandedNet);
+            inferenceAlgorithm = new HuginPropagation  (expandedNet);
+            inferenceAlgorithm.setStorageLevel (StorageLevel.FULL);
         }
         catch (NotEvaluableNetworkException e1)
         {
             e1.printStackTrace();
+        }
+        catch (ConstraintViolationException e)
+        {
+            // TODO Auto-generated catch block
+            e.printStackTrace();
         }
         
         double lastLogLikelihood = Double.NEGATIVE_INFINITY;
@@ -119,8 +129,7 @@ public class EMAlgorithm extends LearningAlgorithm
             //E-step
             //For each case in the database
             int notNull = 0;
-            List<Double> accruedWeights = new ArrayList<> (cases.length);
-            List<Double> positiveWeightRatios = new ArrayList<> (cases.length);
+           // List<Double> accruedWeights = new ArrayList<> (cases.length);
             for(int i=0; i < cases.length; ++i)
             {
                 Map<Variable, TablePotential> jointProbabilities = null;
@@ -135,7 +144,7 @@ public class EMAlgorithm extends LearningAlgorithm
                 if(jointProbabilities != null)
                 {
                     notNull++;
-                    System.out.println(notNull + " from " + (i+1));
+                    System.out.println(notNull + " from " + i);
                     for(Potential potential: potentials)
                     {
                         TablePotential jointProbability = jointProbabilities.get (potential.getVariable (0));
@@ -148,11 +157,9 @@ public class EMAlgorithm extends LearningAlgorithm
                         }
                     }
                 }
-                accruedWeights.add (inferenceAlgorithm.getAccumulatedWeight ());
-                positiveWeightRatios.add (inferenceAlgorithm.getPositiveSampleRatio ());
+               // accruedWeights.add (inferenceAlgorithm.getAccruedWeight ());
             }
-            System.out.println(accruedWeights.toString ());
-            System.out.println(positiveWeightRatios.toString ());
+           // System.out.println(accruedWeights.toString ());
             //M-step
             for(TablePotential potential : potentials)
             {
@@ -232,8 +239,39 @@ public class EMAlgorithm extends LearningAlgorithm
                     expandedNet.getProbNode (potential.getVariable (0)).setPotential(newPotential);
                 }else if (potential instanceof ICIPotential)
                 {
+                    ICIPotential iciPotential = (ICIPotential)potential;
+                    List<TablePotential> noisyPotentials = iciPotential.getNoisyPotentials ();
+                    iciSubpotentials.put (iciPotential, noisyPotentials);
+                    potentials.addAll (noisyPotentials);
+                    
                     Variable conditioningVariable = potential.getVariable (0);
-                    expandedNet.getProbNode (conditioningVariable).setPotential (new TablePotential(potential));
+                    try
+                    {
+                        for (TablePotential noisyPotential : noisyPotentials)
+                        {
+                            Variable zVariable = noisyPotential.getVariable (0);
+                            Variable parentVariable = noisyPotential.getVariable (1);
+                            expandedNet.addProbNode (zVariable, NodeType.CHANCE);
+                            expandedNet.removeLink (parentVariable, conditioningVariable, true);
+                            expandedNet.addLink (parentVariable, zVariable, true);
+                            expandedNet.addLink (zVariable, conditioningVariable, true);
+                            expandedNet.getProbNode (zVariable).setPotential (noisyPotential);
+                        }                            
+
+                        TablePotential leakyPotential = iciPotential.getLeakyPotential ();
+                        if (leakyPotential != null)
+                        {
+                            Variable leakyVariable = leakyPotential.getVariable (0);
+                            expandedNet.addProbNode (leakyVariable, NodeType.CHANCE);
+                            expandedNet.getProbNode (leakyVariable).setPotential (leakyPotential);
+                            expandedNet.addLink (leakyVariable, conditioningVariable, true);
+                        }
+                        expandedNet.getProbNode (conditioningVariable).setPotential (iciPotential.getFFunctionPotential ());
+                    }
+                    catch (NodeNotFoundException e)
+                    {
+                        e.printStackTrace();
+                    }
                     
                 }else if (potential instanceof TablePotential)
                 {
@@ -249,7 +287,7 @@ public class EMAlgorithm extends LearningAlgorithm
     {
         private List<Variable> variables;
         private int[] dataCase;
-        private LikelihoodWeighting inferenceAlgorithm;
+        private HuginPropagation inferenceAlgorithm;
         private ProbNet expandedNet;
         
         /**
@@ -261,7 +299,7 @@ public class EMAlgorithm extends LearningAlgorithm
          */
         public JointProbabilityCalculator (List<Variable> variables,
                                            int[] dataCase,
-                                           LikelihoodWeighting inferenceAlgorithm,
+                                           HuginPropagation inferenceAlgorithm,
                                            ProbNet expandedNet)
         {
             this.variables = variables;
@@ -270,45 +308,40 @@ public class EMAlgorithm extends LearningAlgorithm
             this.expandedNet = expandedNet;
         }
 
-
-
         @Override
         public Map<Variable, TablePotential> call ()
             throws Exception
         {
-            Map<Variable, TablePotential> jointProbabilities = null;        
-            
+            Map<Variable, TablePotential> jointProbabilities = new HashMap<> ();
             EvidenceCase caseEvidence = new EvidenceCase ();
-            for(int j=0; j<dataCase.length; ++j)
+            for (int j = 0; j < dataCase.length; ++j)
             {
                 Variable variable = variables.get (j);
                 try
                 {
                     String stateName = variable.getStateName (dataCase[j]);
-                    if(!stateName.equals ("?"))
+                    if (!stateName.equals ("?"))
                     {
                         caseEvidence.addFinding (expandedNet, variable.getName (), stateName);
                     }
                 }
                 catch (Exception e)
                 {
-                    e.printStackTrace();
+                    e.printStackTrace ();
                 }
             }
-            
             inferenceAlgorithm.setPostResolutionEvidence (caseEvidence);
-            
-            try
+            for (Potential potential : expandedNet.getPotentials ())
             {
-                jointProbabilities = inferenceAlgorithm.getFamilyJointProbabilities ();
+                if (potential.getPotentialRole () == PotentialRole.CONDITIONAL_PROBABILITY)
+                {
+                    Variable conditioningVariable = potential.getVariable (0);
+                    jointProbabilities.put (conditioningVariable,
+                                            inferenceAlgorithm.getJointProbability (potential.getVariables ()));
+                }
             }
-            catch (IncompatibleEvidenceException e)
-            {
-                e.printStackTrace();
-            }  
-            
-            return jointProbabilities; 
-            }
+            return jointProbabilities;
+        }
         
     }
     
