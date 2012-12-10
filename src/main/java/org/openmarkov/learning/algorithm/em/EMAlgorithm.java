@@ -16,7 +16,6 @@ import org.openmarkov.core.action.PNEdit;
 import org.openmarkov.core.exception.ConstraintViolationException;
 import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
-import org.openmarkov.core.exception.NotEnoughMemoryException;
 import org.openmarkov.core.exception.NotEvaluableNetworkException;
 import org.openmarkov.core.io.database.CaseDatabase;
 import org.openmarkov.core.model.network.EvidenceCase;
@@ -84,8 +83,7 @@ public class EMAlgorithm extends LearningAlgorithm
      */
     @Override
     public ProbNet parametricLearning ()
-        throws NotEnoughMemoryException,
-        NormalizeNullVectorException
+        throws NormalizeNullVectorException
     {
         int[][] cases = caseDatabase.getCases ();
         List<Variable> variables = caseDatabase.getVariables ();
@@ -225,7 +223,6 @@ public class EMAlgorithm extends LearningAlgorithm
     private ProbNet adaptNetwork (ProbNet probNet,
                                   List<TablePotential> potentials,
                                   Map<ICIPotential, List<TablePotential>> iciSubpotentials)
-        throws NotEnoughMemoryException
     {
         ProbNet expandedNet = probNet.copy ();
         for(Potential potential : expandedNet.getPotentials ())

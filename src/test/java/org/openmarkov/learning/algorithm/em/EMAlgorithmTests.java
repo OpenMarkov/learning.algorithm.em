@@ -11,7 +11,6 @@ import junit.framework.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
-import org.openmarkov.core.exception.NotEnoughMemoryException;
 import org.openmarkov.core.exception.ProbNodeNotFoundException;
 import org.openmarkov.core.io.database.CaseDatabase;
 import org.openmarkov.core.model.network.NodeType;
@@ -84,7 +83,7 @@ public class EMAlgorithmTests
     }
 
     @Test
-    public void test () throws NotEnoughMemoryException, NormalizeNullVectorException, ProbNodeNotFoundException
+    public void test () throws NormalizeNullVectorException, ProbNodeNotFoundException
     {
         ProbNet learnedNet = algorithm.parametricLearning ();
         Assert.assertNotNull (learnedNet);
