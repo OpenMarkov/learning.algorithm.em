@@ -41,7 +41,7 @@ import org.openmarkov.learning.core.util.ModelNetUse;
  * @author Iñigo
  *
  */
-@LearningAlgorithmType (name = "Expectation maximization (EM)")
+@LearningAlgorithmType (name = "Expectation maximization (EM)", supportsLatentVariables = true)
 public class EMAlgorithm extends LearningAlgorithm
 {
 
