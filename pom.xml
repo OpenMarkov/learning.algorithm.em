@@ -58,7 +58,7 @@
         <dependency>
             <groupId>org.openmarkov</groupId>
             <artifactId>org.openmarkov.inference.huginPropagation</artifactId>
-            <version>0.0.1</version>
+            <version>0.1.1-SNAPSHOT</version>
         </dependency>
         
 		<dependency>
