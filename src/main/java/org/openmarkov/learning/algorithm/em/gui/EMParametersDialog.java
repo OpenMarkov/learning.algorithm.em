@@ -23,12 +23,12 @@ import org.openmarkov.learning.gui.AlgorithmParametersDialog;
  */
 @SuppressWarnings("serial")
 @AlgorithmConfiguration(algorithm = EMAlgorithm.class)
-public class EMOptionsGUI extends AlgorithmParametersDialog
+public class EMParametersDialog extends AlgorithmParametersDialog
 {
     private String alphaParameter = "0.5";
 
     /** Creates new form EMOptionsGUI */
-    public EMOptionsGUI (JFrame parent, boolean modal)
+    public EMParametersDialog (JFrame parent, boolean modal)
     {
         super (parent, modal);
         setLocationRelativeTo (parent);
