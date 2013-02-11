@@ -14,7 +14,7 @@ import org.openmarkov.core.model.network.ProbNet;
 import org.openmarkov.learning.algorithm.em.EMAlgorithm;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
 import org.openmarkov.learning.gui.AlgorithmConfiguration;
-import org.openmarkov.learning.gui.AlgorithmOptionsGUI;
+import org.openmarkov.learning.gui.AlgorithmParametersDialog;
 
 /**
  * This abstract class represents the dialog that shows the user the options and
@@ -23,7 +23,7 @@ import org.openmarkov.learning.gui.AlgorithmOptionsGUI;
  */
 @SuppressWarnings("serial")
 @AlgorithmConfiguration(algorithm = EMAlgorithm.class)
-public class EMOptionsGUI extends AlgorithmOptionsGUI
+public class EMOptionsGUI extends AlgorithmParametersDialog
 {
     private String alphaParameter = "0.5";
 
