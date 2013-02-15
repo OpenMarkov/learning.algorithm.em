@@ -31,8 +31,8 @@ import org.openmarkov.inference.huginPropagation.ClusterPropagation.StorageLevel
 import org.openmarkov.inference.huginPropagation.HuginPropagation;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
 import org.openmarkov.learning.core.algorithm.annotation.LearningAlgorithmType;
-import org.openmarkov.learning.core.editionsgenerator.DummyEditionsGenerator;
-import org.openmarkov.learning.core.editionsgenerator.LearningEditMotivation;
+import org.openmarkov.learning.core.util.LearningEditMotivation;
+import org.openmarkov.learning.core.util.LearningEditProposal;
 import org.openmarkov.learning.core.util.ModelNetUse;
 
 /**
@@ -51,7 +51,7 @@ public class EMAlgorithm extends LearningAlgorithm
                         CaseDatabase caseDatabase,
                         Double alpha)
     {
-        super (probNet, caseDatabase, new DummyEditionsGenerator(), alpha);
+        super (probNet, caseDatabase, alpha);
         // TODO do something with alpha parameter, e.g. initialize non-latent variables
     }
 
@@ -71,9 +71,9 @@ public class EMAlgorithm extends LearningAlgorithm
     }
 
     @Override
-    public LearningEditMotivation getMotivation (ProbNet probNet, int[][] cases, PNEdit edit)
+    public LearningEditMotivation getMotivation (PNEdit edit)
     {
-        // This does not make sense for the time being, as structural learning is not implemented 
+        // This does not make sense for the time being, as structural learning is not implemented for EM
         return null;
     }
 
@@ -341,8 +341,20 @@ public class EMAlgorithm extends LearningAlgorithm
         }
         
     }
-    
-    
-    
+
+
+    @Override
+    public LearningEditProposal getBestEdit (boolean onlyAllowedEdits, boolean onlyPositiveEdits)
+    {
+        // TODO Auto-generated method stub
+        return null;
+    }
+
+    @Override
+    public LearningEditProposal getNextEdit (boolean onlyAllowedEdits, boolean onlyPositiveEdits)
+    {
+        // TODO Auto-generated method stub
+        return null;
+    }
     
 }
