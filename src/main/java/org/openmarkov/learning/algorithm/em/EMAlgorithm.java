@@ -30,7 +30,7 @@ import org.openmarkov.core.model.network.potential.canonical.ICIPotential;
 import org.openmarkov.inference.huginPropagation.ClusterPropagation.StorageLevel;
 import org.openmarkov.inference.huginPropagation.HuginPropagation;
 import org.openmarkov.learning.core.algorithm.LearningAlgorithm;
-import org.openmarkov.learning.core.algorithm.annotation.LearningAlgorithmType;
+import org.openmarkov.learning.core.algorithm.LearningAlgorithmType;
 import org.openmarkov.learning.core.util.LearningEditMotivation;
 import org.openmarkov.learning.core.util.LearningEditProposal;
 import org.openmarkov.learning.core.util.ModelNetUse;
