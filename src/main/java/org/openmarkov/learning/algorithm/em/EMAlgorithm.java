@@ -63,7 +63,7 @@ public class EMAlgorithm extends LearningAlgorithm
     }
 
     @Override
-    public double getScore (ProbNet probNet, int[][] cases)
+    public double getScore ()
     {
         // Undefined for the time being, it could be the log likelihood,
         // KL-divergence or something else algorithm independent
