@@ -63,14 +63,6 @@ public class EMAlgorithm extends LearningAlgorithm
     }
 
     @Override
-    public double getScore ()
-    {
-        // Undefined for the time being, it could be the log likelihood,
-        // KL-divergence or something else algorithm independent
-        return 0;
-    }
-
-    @Override
     public LearningEditMotivation getMotivation (PNEdit edit)
     {
         // This does not make sense for the time being, as structural learning is not implemented for EM
