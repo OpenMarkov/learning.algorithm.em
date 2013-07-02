@@ -43,10 +43,10 @@ public class EMAlgorithmTests
         Variable X2 = new Variable("X2", "X20", "X21", "X22"); 
         Variable X3 = new Variable("X3", "X30", "X31", "X32");
         
-        probNet.addVariable (C, NodeType.CHANCE);
-        probNet.addVariable (X1, NodeType.CHANCE);
-        probNet.addVariable (X2, NodeType.CHANCE);
-        probNet.addVariable (X3, NodeType.CHANCE);
+        probNet.addProbNode (C, NodeType.CHANCE);
+        probNet.addProbNode (X1, NodeType.CHANCE);
+        probNet.addProbNode (X2, NodeType.CHANCE);
+        probNet.addProbNode (X3, NodeType.CHANCE);
         
         probNet.addLink (C, X1, true);
         probNet.addLink (C, X2, true);
@@ -55,9 +55,9 @@ public class EMAlgorithmTests
 
         // Build a dummy probNet to pass the variable list to the CaseDatabase constructor
         ProbNet probNetDB = new ProbNet();
-        probNetDB.addVariable (X1, NodeType.CHANCE);
-        probNetDB.addVariable (X2, NodeType.CHANCE);
-        probNetDB.addVariable (X3, NodeType.CHANCE);
+        probNetDB.addProbNode (X1, NodeType.CHANCE);
+        probNetDB.addProbNode (X2, NodeType.CHANCE);
+        probNetDB.addProbNode (X3, NodeType.CHANCE);
         
         TablePotential x1Potential = new TablePotential (new UniformPotential (PotentialRole.CONDITIONAL_PROBABILITY, X1, C));
         TablePotential x2Potential = new TablePotential (new UniformPotential (PotentialRole.CONDITIONAL_PROBABILITY, X2, C));
