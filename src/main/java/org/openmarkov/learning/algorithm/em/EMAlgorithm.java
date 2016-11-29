@@ -220,7 +220,7 @@ public class EMAlgorithm extends LearningAlgorithm
                 {
                     TablePotential newPotential = new TablePotential ((TablePotential) potential);
                     potentials.add (newPotential);
-                    expandedNet.getProbNode (potential.getVariable (0)).setPotential(newPotential);
+                    expandedNet.getNode (potential.getVariable (0)).setPotential(newPotential);
                 }else if (potential instanceof ICIPotential)
                 {
                     ICIPotential iciPotential = (ICIPotential)potential;
@@ -235,22 +235,22 @@ public class EMAlgorithm extends LearningAlgorithm
                         {
                             Variable zVariable = noisyPotential.getVariable (0);
                             Variable parentVariable = noisyPotential.getVariable (1);
-                            expandedNet.addProbNode (zVariable, NodeType.CHANCE);
+                            expandedNet.addNode (zVariable, NodeType.CHANCE);
                             expandedNet.removeLink (parentVariable, conditioningVariable, true);
                             expandedNet.addLink (parentVariable, zVariable, true);
                             expandedNet.addLink (zVariable, conditioningVariable, true);
-                            expandedNet.getProbNode (zVariable).setPotential (noisyPotential);
+                            expandedNet.getNode (zVariable).setPotential (noisyPotential);
                         }                            
 
                         TablePotential leakyPotential = iciPotential.getLeakyPotential ();
                         if (leakyPotential != null)
                         {
                             Variable leakyVariable = leakyPotential.getVariable (0);
-                            expandedNet.addProbNode (leakyVariable, NodeType.CHANCE);
-                            expandedNet.getProbNode (leakyVariable).setPotential (leakyPotential);
+                            expandedNet.addNode (leakyVariable, NodeType.CHANCE);
+                            expandedNet.getNode (leakyVariable).setPotential (leakyPotential);
                             expandedNet.addLink (leakyVariable, conditioningVariable, true);
                         }
-                        expandedNet.getProbNode (conditioningVariable).setPotential (iciPotential.getFFunctionPotential ());
+                        expandedNet.getNode (conditioningVariable).setPotential (iciPotential.getFFunctionPotential ());
                     }
                     catch (NodeNotFoundException e)
                     {
