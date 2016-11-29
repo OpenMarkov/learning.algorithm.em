@@ -89,7 +89,7 @@ public class EMAlgorithm extends LearningAlgorithm
         
         for(Potential potential : potentials)
         {
-            expertKnowledge.put (potential, new TablePotential(potential));
+            expertKnowledge.put (potential, new TablePotential((TablePotential) potential));
         }
         
         HuginPropagation inferenceAlgorithm = null;
@@ -102,12 +102,7 @@ public class EMAlgorithm extends LearningAlgorithm
         {
             e1.printStackTrace();
         }
-        catch (ConstraintViolationException e)
-        {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
-        
+
         double lastLogLikelihood = Double.NEGATIVE_INFINITY;
         double currentLogLikelihood = Double.NEGATIVE_INFINITY;
         
@@ -223,7 +218,7 @@ public class EMAlgorithm extends LearningAlgorithm
             {
                 if(potential instanceof UniformPotential)
                 {
-                    TablePotential newPotential = new TablePotential (potential);
+                    TablePotential newPotential = new TablePotential ((TablePotential) potential);
                     potentials.add (newPotential);
                     expandedNet.getProbNode (potential.getVariable (0)).setPotential(newPotential);
                 }else if (potential instanceof ICIPotential)
