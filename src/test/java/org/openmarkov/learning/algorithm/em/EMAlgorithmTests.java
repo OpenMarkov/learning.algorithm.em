@@ -10,9 +10,9 @@
  */
 package org.openmarkov.learning.algorithm.em;
 
-import junit.framework.Assert;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.io.database.CaseDatabase;
@@ -38,7 +38,7 @@ public class EMAlgorithmTests {
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@Before public void setUp() throws Exception {
+	@BeforeAll public void setUp() throws Exception {
 		ProbNet probNet = new ProbNet();
 
 		Variable C = new Variable("C", "C0", "C1", "C2");
@@ -85,7 +85,7 @@ public class EMAlgorithmTests {
 
 	@Test public void test() throws NormalizeNullVectorException, NodeNotFoundException {
 		ProbNet learnedNet = algorithm.parametricLearning();
-		Assert.assertNotNull(learnedNet);
-		Assert.assertEquals(4, learnedNet.getNumNodes());
+		Assertions.assertNotNull(learnedNet);
+		Assertions.assertEquals(4, learnedNet.getNumNodes());
 	}
 }
