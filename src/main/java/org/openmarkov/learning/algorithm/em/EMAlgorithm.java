@@ -41,8 +41,8 @@ import java.util.concurrent.Callable;
  *
  * @author Iñigo
  */
-@LearningAlgorithmType(name = "Expectation maximization (EM)", supportsUnobservedVariables = true) public class EMAlgorithm
-		extends LearningAlgorithm {
+@LearningAlgorithmType(name = "Expectation maximization (EM)", supportsUnobservedVariables = true)
+public class EMAlgorithm extends LearningAlgorithm {
 
 	private static final double EPSILON = 0.00001;
 
