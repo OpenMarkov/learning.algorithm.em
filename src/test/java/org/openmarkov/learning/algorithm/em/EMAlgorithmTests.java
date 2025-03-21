@@ -10,9 +10,7 @@
  */
 package org.openmarkov.learning.algorithm.em;
 
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.*;
 import org.openmarkov.core.exception.NodeNotFoundException;
 import org.openmarkov.core.exception.NormalizeNullVectorException;
 import org.openmarkov.core.io.database.CaseDatabase;
@@ -31,6 +29,7 @@ import java.util.List;
  * <p>
  * Tests for the Expectation-Maximization algorithm
  */
+@TestInstance(TestInstance.Lifecycle.PER_METHOD)
 public class EMAlgorithmTests {
 
 	private EMAlgorithm algorithm;
@@ -38,7 +37,7 @@ public class EMAlgorithmTests {
 	/**
 	 * @throws java.lang.Exception
 	 */
-	@BeforeAll public void setUp() throws Exception {
+	@BeforeEach public void setUp() throws Exception {
 		ProbNet probNet = new ProbNet();
 
 		Variable C = new Variable("C", "C0", "C1", "C2");
